@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f0f2f5;
+  --foreground: #171717;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Inter', Arial, Helvetica, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+/* Remove default blue outline on MUI components, use subtle ring */
+*:focus-visible {
+  outline: 2px solid #1565c0;
+  outline-offset: 1px;
+}
+
+@media print {
+  body { background: #fff; }
+  .no-print { display: none !important; }
+
+  /* Un-constrain the scroll containers so all content prints */
+  html, body { height: auto !important; overflow: visible !important; }
+  #__next > *, [data-nextjs-scroll-focus-boundary] > * { height: auto !important; overflow: visible !important; }
+  aside { display: none !important; }
+
+  /* Expand all accordions for printing */
+  .MuiAccordion-root { box-shadow: none !important; border: 1px solid #ccc !important; break-inside: avoid; }
+  .MuiAccordionDetails-root { display: block !important; }
+  .MuiCollapse-root { height: auto !important; visibility: visible !important; }
+}
