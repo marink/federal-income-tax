@@ -12,6 +12,8 @@ import { STANDARD_DEDUCTIONS_2025 } from '@/lib/taxCalculations';
 
 export default function TaxCreditsSection() {
   const { form, computed, setField } = useTaxForm();
+  const hasForm2441 = (form.form2441Persons || []).length > 0;
+  const hasW2s = (form.w2s || []).length > 0;
   const sd = computed.standardDeduction;
   const sdLabel = STANDARD_DEDUCTIONS_2025[form.filingStatus] || 15750;
 
@@ -70,10 +72,16 @@ export default function TaxCreditsSection() {
         : <LineField lineId="19" label="Child tax credit / credit for other dependents from Schedule 8812" helpKey="line19" value={form.line19} onChange={v => setField('line19', v)} />
       }
 
-      <LineField lineId="20" label="Amount from Schedule 3, line 8 (nonrefundable credits)"                    helpKey="line20" value={form.line20} onChange={v => setField('line20', v)} />
+      {hasForm2441
+        ? <LineField lineId="20" label={`Child & Dependent Care Credit — Form 2441 → Schedule 3 Line 2 (auto-calculated, ${(form.form2441Persons||[]).length} qualifying person${form.form2441Persons.length > 1 ? 's' : ''})`} helpKey="line20" value={computed.line20} computed />
+        : <LineField lineId="20" label="Amount from Schedule 3, line 8 (nonrefundable credits)" helpKey="line20" value={form.line20} onChange={v => setField('line20', v)} />
+      }
       <LineField lineId="21" label="Add lines 19 and 20"                                                       value={computed.line21} computed />
       <LineField lineId="22" label="Subtract line 21 from line 18. If zero or less, enter -0-"                 value={computed.line22} computed />
-      <LineField lineId="23" label="Other taxes, including self-employment tax, from Schedule 2, line 21"      helpKey="line23" value={form.line23} onChange={v => setField('line23', v)} />
+      {hasW2s
+        ? <LineField lineId="23" label={`Additional Medicare Tax — Form 8959 (0.9% on Medicare wages above threshold, auto-calculated)`} helpKey="line23" value={computed.line23} computed />
+        : <LineField lineId="23" label="Other taxes, including self-employment tax, from Schedule 2, line 21" helpKey="line23" value={form.line23} onChange={v => setField('line23', v)} />
+      }
       <LineField lineId="24" label="Add lines 22 and 23. This is your total tax"                               helpKey="line24" value={computed.line24} computed highlight="total" />
     </Box>
   );

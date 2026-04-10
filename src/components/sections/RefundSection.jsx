@@ -18,7 +18,7 @@ export default function RefundSection() {
     <Box>
       {hasRefund && (
         <>
-          <SectionHeader title="Refund" subtitle={`You overpaid — $${computed.line34.toLocaleString()} to be refunded or applied`} />
+          <SectionHeader title="Refund" subtitle={`You overpaid — $${computed.line34.toLocaleString()} to be refunded or applied`} inlineSubtitle />
           <LineField lineId="34"  label="If line 33 is more than line 24, this is the amount you overpaid" helpKey="line34" value={computed.line34} computed highlight="refund" />
           <LineField lineId="35a" label="Amount of line 34 you want refunded to you" helpKey="line34" value={form.line35a || computed.line34} onChange={v => setField('line35a', v)} highlight="refund" />
 
@@ -40,7 +40,7 @@ export default function RefundSection() {
         </>
       )}
 
-      <SectionHeader title={hasOwed ? 'Amount You Owe' : 'Amount You Owe / Refund'} subtitle={hasOwed ? `Balance due: $${computed.line37.toLocaleString()}` : 'No balance due'} />
+      <SectionHeader title={hasOwed ? 'Amount You Owe' : 'Amount You Owe / Refund'} subtitle={hasOwed ? `Balance due: $${computed.line37.toLocaleString()}` : 'No balance due'} inlineSubtitle />
 
       {hasOwed && (
         <>

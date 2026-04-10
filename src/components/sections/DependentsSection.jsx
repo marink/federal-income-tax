@@ -33,6 +33,7 @@ export default function DependentsSection() {
       <SectionHeader
         title="Dependents"
         subtitle="Qualifying Child for Child Tax Credit and Credit for Other Dependents"
+        inlineSubtitle
       />
       <Box sx={{ p: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
@@ -64,19 +65,23 @@ export default function DependentsSection() {
             <Grid container spacing={1}>
               <Grid xs={6} sm={3}>
                 <TextField fullWidth size="small" label="First Name" value={dep.firstName}
-                  onChange={e => updDep(dep.id, { firstName: e.target.value })} />
+                  onChange={e => updDep(dep.id, { firstName: e.target.value })}
+                  sx={{ '& input': { fontFamily: 'monospace', fontSize: '0.82rem' } }} />
               </Grid>
               <Grid xs={6} sm={3}>
                 <TextField fullWidth size="small" label="Last Name" value={dep.lastName}
-                  onChange={e => updDep(dep.id, { lastName: e.target.value })} />
+                  onChange={e => updDep(dep.id, { lastName: e.target.value })}
+                  sx={{ '& input': { fontFamily: 'monospace', fontSize: '0.82rem' } }} />
               </Grid>
               <Grid xs={6} sm={3}>
                 <TextField fullWidth size="small" label="SSN" value={dep.ssn}
-                  onChange={e => updDep(dep.id, { ssn: e.target.value })} placeholder="XXX-XX-XXXX" />
+                  onChange={e => updDep(dep.id, { ssn: e.target.value })} placeholder="XXX-XX-XXXX"
+                  sx={{ '& input': { fontFamily: 'monospace', fontSize: '0.82rem' } }} />
               </Grid>
               <Grid xs={6} sm={3}>
                 <TextField fullWidth size="small" label="Relationship" value={dep.relationship}
-                  onChange={e => updDep(dep.id, { relationship: e.target.value })} placeholder="Son, Daughter…" />
+                  onChange={e => updDep(dep.id, { relationship: e.target.value })} placeholder="Son, Daughter…"
+                  sx={{ '& input': { fontFamily: 'monospace', fontSize: '0.82rem' } }} />
               </Grid>
             </Grid>
             <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap' }}>

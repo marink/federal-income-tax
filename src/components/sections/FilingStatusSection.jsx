@@ -25,7 +25,7 @@ export default function FilingStatusSection() {
   return (
     <Box>
       {/* Filing Status */}
-      <SectionHeader title="Filing Status" subtitle="Check only one box" />
+      <SectionHeader title="Filing Status" subtitle="Check only one box" inlineSubtitle />
       <Box sx={{ p: 2, borderBottom: '1px solid #e0e0e0' }}>
         <ToggleButtonGroup
           value={form.filingStatus} exclusive

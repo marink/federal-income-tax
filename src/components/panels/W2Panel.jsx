@@ -12,6 +12,7 @@ import IconButton from '@mui/material/IconButton';
 import Divider from '@mui/material/Divider';
 import Tooltip from '@mui/material/Tooltip';
 import Grid from '@mui/material/Grid';
+import Chip from '@mui/material/Chip';
 import ArticleIcon from '@mui/icons-material/Article';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
@@ -19,6 +20,12 @@ import DataObjectIcon from '@mui/icons-material/DataObject';
 import { useTaxForm } from '@/context/TaxFormContext';
 import { num } from '@/lib/taxCalculations';
 import JsonDataDialog from '@/components/JsonDataDialog';
+
+const OWNER_OPTIONS = [
+  { value: 'taxpayer', label: 'Taxpayer', color: '#1565c0', bg: '#e3f2fd' },
+  { value: 'spouse',   label: 'Spouse',   color: '#6a1b9a', bg: '#f3e5f5' },
+  { value: 'joint',    label: 'Joint',    color: '#37474f', bg: '#eceff1' },
+];
 
 const BOX12_CODES = [
   { value: '',   label: '—' },
@@ -51,11 +58,18 @@ function W2Card({ w2, index, onUpdate, onRemove }) {
     <Box sx={{ border: '1px solid #c5cae9', borderRadius: 1, mb: 2, overflow: 'hidden' }}>
       {/* Card header */}
       <Box sx={{ bgcolor: '#1a3a5c', px: 2, py: 0.75, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
           <ArticleIcon sx={{ fontSize: 15, color: '#90caf9' }} />
           <Typography variant="caption" sx={{ color: '#fff', fontWeight: 700, fontSize: '0.78rem' }}>
             W-2 #{index + 1}{w2.employerName ? ` — ${w2.employerName}` : ''}
           </Typography>
+          {w2.owner && (() => {
+            const opt = OWNER_OPTIONS.find(o => o.value === w2.owner);
+            return opt ? (
+              <Chip size="small" label={opt.label}
+                sx={{ height: 16, fontSize: '0.62rem', fontWeight: 700, bgcolor: opt.bg, color: opt.color, border: `1px solid ${opt.color}40`, '& .MuiChip-label': { px: 0.75 } }} />
+            ) : null;
+          })()}
         </Box>
         <Tooltip title="Remove this W-2">
           <IconButton size="small" onClick={onRemove} sx={{ color: '#ef9a9a', p: 0.25 }}>
@@ -65,10 +79,46 @@ function W2Card({ w2, index, onUpdate, onRemove }) {
       </Box>
 
       <Box sx={{ p: 2 }}>
+        {/* Employee (Box a / Box e) */}
+        <Grid container spacing={1.5} sx={{ mb: 1.5 }}>
+          <Grid xs={7}>
+            <TextField fullWidth size="small" label="Employee Name (Box e)"
+              value={w2.employeeName||''} onChange={e => upd('employeeName', e.target.value)}
+              placeholder="First Last" />
+          </Grid>
+          <Grid xs={5}>
+            <TextField fullWidth size="small" label="Employee SSN (Box a)"
+              value={w2.employeeSSN||''} onChange={e => upd('employeeSSN', e.target.value)}
+              placeholder="XXX-XX-XXXX" />
+          </Grid>
+        </Grid>
+
+        {/* Employee address (Box f) */}
+        <Grid container spacing={1.5} sx={{ mb: 1.5 }}>
+          <Grid xs={12}>
+            <TextField fullWidth size="small" label="Employee Address (Box f)"
+              value={w2.employeeAddress||''} onChange={e => upd('employeeAddress', e.target.value)}
+              placeholder="Street address" />
+          </Grid>
+          <Grid xs={5}>
+            <TextField fullWidth size="small" label="City"
+              value={w2.employeeCity||''} onChange={e => upd('employeeCity', e.target.value)} />
+          </Grid>
+          <Grid xs={3}>
+            <TextField fullWidth size="small" label="State"
+              value={w2.employeeState||''} onChange={e => upd('employeeState', e.target.value)}
+              slotProps={{ htmlInput: { maxLength: 2 } }} />
+          </Grid>
+          <Grid xs={4}>
+            <TextField fullWidth size="small" label="ZIP"
+              value={w2.employeeZip||''} onChange={e => upd('employeeZip', e.target.value)} />
+          </Grid>
+        </Grid>
+
         {/* Employer */}
         <Grid container spacing={1.5} sx={{ mb: 1.5 }}>
           <Grid xs={7}>
-            <TextField fullWidth size="small" label="Employer / Payer Name"
+            <TextField fullWidth size="small" label="Employer / Payer Name (Box c)"
               value={w2.employerName} onChange={e => upd('employerName', e.target.value)} />
           </Grid>
           <Grid xs={5}>
@@ -76,6 +126,31 @@ function W2Card({ w2, index, onUpdate, onRemove }) {
               value={w2.ein} onChange={e => upd('ein', e.target.value)} placeholder="XX-XXXXXXX" />
           </Grid>
         </Grid>
+
+        {/* Owner selector */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+          <Typography variant="caption" sx={{ color: '#555', fontSize: '0.68rem', whiteSpace: 'nowrap' }}>
+            Belongs to:
+          </Typography>
+          <FormControl size="small" sx={{ minWidth: 160 }}>
+            <Select
+              value={w2.owner || ''}
+              onChange={e => upd('owner', e.target.value)}
+              displayEmpty
+              sx={{ fontSize: '0.8rem' }}
+            >
+              <MenuItem value=""><em style={{ color: '#aaa' }}>— unassigned —</em></MenuItem>
+              {OWNER_OPTIONS.map(o => (
+                <MenuItem key={o.value} value={o.value} sx={{ fontSize: '0.8rem' }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: o.color, flexShrink: 0 }} />
+                    {o.label}
+                  </Box>
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        </Box>
 
         {/* Wages + Withholding */}
         <Box sx={{ bgcolor: '#f5f7ff', border: '1px solid #e8eaf6', borderRadius: 0.5, p: 1.5, mb: 1.5 }}>
@@ -152,7 +227,7 @@ function W2Card({ w2, index, onUpdate, onRemove }) {
   );
 }
 
-export default function W2Panel() {
+export default function W2Panel({ onRemoveAll }) {
   const { form, dispatch } = useTaxForm();
   const [jsonOpen, setJsonOpen] = useState(false);
   const w2s = form.w2s || [];
@@ -175,6 +250,15 @@ export default function W2Panel() {
               <DataObjectIcon sx={{ fontSize: 15 }} /><span>JSON</span>
             </Box>
           </Tooltip>
+          {onRemoveAll && (
+            <Tooltip title="Remove all W-2s" arrow>
+              <IconButton size="small"
+                onClick={() => { if (window.confirm('Remove all W-2 forms?')) { dispatch({ type: 'CLEAR_W2S' }); onRemoveAll(); } }}
+                sx={{ color: '#b0bec5', border: '1px solid #e0e0e0', borderRadius: 1, p: 0.4, '&:hover': { color: '#c62828', bgcolor: 'rgba(198,40,40,0.06)', borderColor: '#ef9a9a' } }}>
+                <DeleteOutlinedIcon sx={{ fontSize: 15 }} />
+              </IconButton>
+            </Tooltip>
+          )}
           <Button size="small" startIcon={<AddIcon />} variant="outlined"
             onClick={() => dispatch({ type: 'ADD_W2' })}>
             Add W-2
@@ -232,7 +316,12 @@ export default function W2Panel() {
         onClose={() => setJsonOpen(false)}
         title="W-2 Forms — Raw Data"
         data={w2s}
-        onApply={(parsed) => dispatch({ type: 'SET_MANY', values: { w2s: Array.isArray(parsed) ? parsed : w2s } })}
+        onApply={(parsed) => {
+          if (Array.isArray(parsed)) {
+            const withIds = parsed.map((e, i) => ({ ...e, id: e.id ?? Date.now() + i }));
+            dispatch({ type: 'SET_MANY', values: { w2s: withIds } });
+          }
+        }}
       />
     </Box>
   );

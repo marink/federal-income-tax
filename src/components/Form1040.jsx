@@ -14,15 +14,26 @@ import Tooltip from '@mui/material/Tooltip';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
+import UnfoldLessIcon from '@mui/icons-material/UnfoldLess';
 import AssignmentIcon from '@mui/icons-material/Assignment';
 import PersonIcon from '@mui/icons-material/Person';
 import ArticleIcon from '@mui/icons-material/Article';
+import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
+import ChildCareIcon from '@mui/icons-material/ChildCare';
+import MenuBookIcon from '@mui/icons-material/MenuBook';
+import MedicalServicesIcon from '@mui/icons-material/MedicalServices';
 import CloseIcon from '@mui/icons-material/Close';
 import DataObjectIcon from '@mui/icons-material/DataObject';
 import TaxSummaryBar from './TaxSummaryBar';
 import LeftSidebar from './LeftSidebar';
 import TaxpayerPanel from './panels/TaxpayerPanel';
 import W2Panel from './panels/W2Panel';
+import Int1099Panel from './panels/Int1099Panel';
+import Form2441Panel from './panels/Form2441Panel';
+import Form8959Panel from './panels/Form8959Panel';
+import InstructionsPanel from './panels/InstructionsPanel';
+import AboutPanel from './panels/AboutPanel';
 import JsonDataDialog from './JsonDataDialog';
 import FilingStatusSection from './sections/FilingStatusSection';
 import DependentsSection from './sections/DependentsSection';
@@ -31,6 +42,7 @@ import TotalIncomeAGISection from './sections/TotalIncomeAGISection';
 import TaxCreditsSection from './sections/TaxCreditsSection';
 import PaymentsSection from './sections/PaymentsSection';
 import RefundSection from './sections/RefundSection';
+import TaxpayerHeaderSection from './sections/TaxpayerHeaderSection';
 import { useTaxForm } from '@/context/TaxFormContext';
 import { listProfiles, saveProfile, deleteProfile } from '@/lib/db';
 
@@ -46,18 +58,22 @@ const FORM_SECTIONS = [
 
 // Tab definitions
 const ALL_TABS = [
-  { id: 0, icon: AssignmentIcon, label: () => 'Form 1040',        closeable: false },
-  { id: 1, icon: PersonIcon,     label: () => 'Taxpayer Info',    closeable: true  },
-  { id: 2, icon: ArticleIcon,    label: (w2s) => w2s > 0 ? `W-2 Forms (${w2s})` : 'W-2 Forms', closeable: true },
+  { id: 0, icon: AssignmentIcon,    label: () => 'Form 1040',        closeable: false },
+  { id: 1, icon: PersonIcon,        label: () => 'Taxpayer Info',    closeable: true  },
+  { id: 2, icon: ArticleIcon,       label: (w2s) => w2s > 0 ? `W-2 Forms (${w2s})` : 'W-2 Forms', closeable: true },
+  { id: 5, icon: AccountBalanceIcon,label: (_, n) => n > 0 ? `1099-INT (${n})` : '1099-INT',       closeable: true },
+  { id: 6, icon: ChildCareIcon,          label: () => 'Form 2441',                                       closeable: true },
+  { id: 7, icon: MedicalServicesIcon,   label: () => 'Form 8959',                                       closeable: true },
+  { id: 3, icon: MenuBookIcon,          label: () => 'Instructions',     closeable: true  },
 ];
 
 // ── Closeable tab label ───────────────────────────────────────────────────────
-function TabLabel({ tab, onClose, w2Count }) {
+function TabLabel({ tab, onClose, w2Count, int1099Count }) {
   const Icon = tab.icon;
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
       <Icon sx={{ fontSize: 15 }} />
-      <span style={{ fontSize: '0.78rem' }}>{tab.label(w2Count)}</span>
+      <span style={{ fontSize: '0.78rem' }}>{tab.label(w2Count, int1099Count)}</span>
       {tab.closeable && (
         <Box
           component="span"
@@ -77,13 +93,17 @@ function TabLabel({ tab, onClose, w2Count }) {
 }
 
 function buildDisplayName(form) {
-  const name = [form.firstName, form.lastName].filter(Boolean).join(' ') || 'Unnamed Return';
-  return form.ssn ? `${name} — ${form.ssn}` : name;
+  const primaryW2 = (form.w2s || []).find(w => w.employeeName);
+  const name = [form.firstName, form.lastName].filter(Boolean).join(' ')
+    || primaryW2?.employeeName
+    || 'Unnamed Return';
+  const ssn = form.ssn || primaryW2?.employeeSSN || '';
+  return ssn ? `${name} — ${ssn}` : name;
 }
 
 // Fields excluded from the Form 1040 JSON view (they live in their own panels)
 const EXCLUDED_FROM_FORM_JSON = new Set([
-  'w2s', '_profileId',
+  'w2s', 'int1099s', 'form2441Providers', 'form2441Persons', 'form2441Dcap', '_profileId',
   'firstName', 'lastName', 'middleInitial', 'ssn',
   'spouseFirstName', 'spouseLastName', 'spouseMiddleInitial', 'spouseSSN',
   'address', 'city', 'state', 'zip',
@@ -93,6 +113,11 @@ const EXCLUDED_FROM_FORM_JSON = new Set([
 function Form1040View({ onReset }) {
   const { form, dispatch } = useTaxForm();
   const [jsonOpen, setJsonOpen] = useState(false);
+  const [expandedSections, setExpandedSections] = useState(
+    () => new Set(FORM_SECTIONS.slice(0, 3).map(s => s.id))
+  );
+
+  const allIds = FORM_SECTIONS.map(s => s.id);
 
   const formLineData = Object.fromEntries(
     Object.entries(form).filter(([k]) => !EXCLUDED_FROM_FORM_JSON.has(k))
@@ -100,7 +125,19 @@ function Form1040View({ onReset }) {
 
   return (
     <Box sx={{ maxWidth: 900, mx: 'auto', px: 2, py: 1.5 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 0.75, mb: 1 }}>
+        <Tooltip title="Expand all sections" arrow>
+          <Box onClick={() => setExpandedSections(new Set(allIds))}
+            sx={{ display: 'flex', alignItems: 'center', gap: 0.4, px: 1, py: 0.4, borderRadius: 1, cursor: 'pointer', border: '1px solid #e0e0e0', bgcolor: '#f5f5f5', color: '#607d8b', fontSize: '0.68rem', fontWeight: 600, userSelect: 'none', '&:hover': { bgcolor: '#e8f0fe', borderColor: '#90a4ae', color: '#1a3a5c' }, transition: 'all 0.15s' }}>
+            <UnfoldMoreIcon sx={{ fontSize: 15 }} /><span>Expand all</span>
+          </Box>
+        </Tooltip>
+        <Tooltip title="Collapse all sections" arrow>
+          <Box onClick={() => setExpandedSections(new Set())}
+            sx={{ display: 'flex', alignItems: 'center', gap: 0.4, px: 1, py: 0.4, borderRadius: 1, cursor: 'pointer', border: '1px solid #e0e0e0', bgcolor: '#f5f5f5', color: '#607d8b', fontSize: '0.68rem', fontWeight: 600, userSelect: 'none', '&:hover': { bgcolor: '#e8f0fe', borderColor: '#90a4ae', color: '#1a3a5c' }, transition: 'all 0.15s' }}>
+            <UnfoldLessIcon sx={{ fontSize: 15 }} /><span>Collapse all</span>
+          </Box>
+        </Tooltip>
         <Tooltip title="View / edit Form 1040 line data as JSON" arrow>
           <Box onClick={() => setJsonOpen(true)}
             sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.4, borderRadius: 1, cursor: 'pointer', border: '1px solid #e0e0e0', bgcolor: '#f5f5f5', color: '#607d8b', fontSize: '0.68rem', fontWeight: 600, fontFamily: 'monospace', userSelect: 'none', '&:hover': { bgcolor: '#e8f0fe', borderColor: '#90a4ae', color: '#1a3a5c' }, transition: 'all 0.15s' }}>
@@ -109,10 +146,26 @@ function Form1040View({ onReset }) {
         </Tooltip>
       </Box>
 
+      {/* Non-collapsible accordion-style wrapper for taxpayer name/address */}
+      <Box sx={{ mb: 1, border: '1px solid #ddd', borderRadius: '4px', boxShadow: 1, overflow: 'hidden' }}>
+        <Box sx={{ bgcolor: '#e8f0fe', borderBottom: '1px solid #e0e0e0', px: 2, minHeight: 40, display: 'flex', alignItems: 'center' }}>
+          <Typography variant="body2" fontWeight={700} color="#1a3a5c" sx={{ fontSize: '0.82rem' }}>
+            Taxpayer Info
+          </Typography>
+        </Box>
+        <TaxpayerHeaderSection />
+      </Box>
+
       {FORM_SECTIONS.map((section, idx) => {
         const Component = section.component;
         return (
-          <Accordion key={section.id} defaultExpanded={idx <= 2}
+          <Accordion key={section.id}
+            expanded={expandedSections.has(section.id)}
+            onChange={(_, isExpanded) => setExpandedSections(prev => {
+              const next = new Set(prev);
+              isExpanded ? next.add(section.id) : next.delete(section.id);
+              return next;
+            })}
             sx={{ mb: 1, border: '1px solid #ddd', borderRadius: '4px !important', '&:before': { display: 'none' }, boxShadow: 1 }}>
             <AccordionSummary expandIcon={<ExpandMoreIcon />}
               sx={{ bgcolor: '#f8f9fa', borderBottom: '1px solid #e0e0e0', minHeight: 40,
@@ -135,12 +188,32 @@ function Form1040View({ onReset }) {
       })}
 
       <Box sx={{ mt: 1.5, p: 1.5, bgcolor: '#fff', border: '1px solid #e0e0e0', borderRadius: 1 }}>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.25 }}>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
           <strong>Disclaimer:</strong> For estimation purposes only. Complex situations (AMT, passive activity rules, foreign tax, etc.) may require additional schedules. Always verify with a qualified tax professional.
         </Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-          Sources: IRS Form 1040 (2025) · IRS Form 1040 Instructions (Tax Year 2025, pub. Feb 25, 2026)
-        </Typography>
+
+        {/* IRS source links */}
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 1 }}>
+          <Typography
+            component="a"
+            href="https://www.irs.gov/pub/irs-pdf/f1040.pdf"
+            target="_blank" rel="noopener noreferrer"
+            variant="caption"
+            sx={{ color: '#1565c0', fontSize: '0.68rem', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
+          >
+            IRS Form 1040 (2025) PDF ↗
+          </Typography>
+          <Typography
+            component="a"
+            href="https://www.irs.gov/pub/irs-pdf/i1040gi.pdf"
+            target="_blank" rel="noopener noreferrer"
+            variant="caption"
+            sx={{ color: '#1565c0', fontSize: '0.68rem', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
+          >
+            Form 1040 Instructions (Tax Year 2025) ↗
+          </Typography>
+        </Box>
+
         <Typography
           variant="caption"
           onClick={onReset}
@@ -166,9 +239,10 @@ export default function Form1040() {
   const { form, dispatch } = useTaxForm();
 
   // Tab open state — tab 0 always open
-  const [openTabs, setOpenTabs]   = useState(new Set([0]));
-  const [activeTab, setActiveTab] = useState(0);
-  const [profiles, setProfiles]   = useState([]);
+  const [openTabs, setOpenTabs]     = useState(new Set([0]));
+  const [activeTab, setActiveTab]   = useState(0);
+  const [instrSection, setInstrSection] = useState(null);
+  const [profiles, setProfiles]     = useState([]);
   const [savedFlash, setSavedFlash] = useState(false);
   const [errorMsg, setErrorMsg]     = useState('');
 
@@ -227,15 +301,25 @@ export default function Form1040() {
     setActiveTab(0);
   };
 
-  const w2Count = (form.w2s || []).length;
+  const w2Count       = (form.w2s      || []).length;
+  const int1099Count  = (form.int1099s || []).length;
 
-  // Auto-switch away from Taxpayer tab when W-2s are added
+  const visibleTabs = ALL_TABS.filter(t => openTabs.has(t.id));
+
+  // Keep tabs open once they have data
   useEffect(() => {
-    if (w2Count > 0 && activeTab === 1) setActiveTab(0);
-  }, [w2Count]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (int1099Count > 0) setOpenTabs(prev => new Set([...prev, 5]));
+  }, [int1099Count]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Tab 1 (Taxpayer Info) is only shown when no W-2s are present
-  const visibleTabs = ALL_TABS.filter(t => openTabs.has(t.id) && (t.id !== 1 || w2Count === 0));
+  const form2441Count = (form.form2441Persons || []).length;
+  useEffect(() => {
+    if (form2441Count > 0) setOpenTabs(prev => new Set([...prev, 6]));
+  }, [form2441Count]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (form.form8959Active) setOpenTabs(prev => new Set([...prev, 7]));
+    else { setOpenTabs(prev => { const s = new Set(prev); s.delete(7); return s; }); if (activeTab === 7) setActiveTab(0); }
+  }, [form.form8959Active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', bgcolor: '#f0f2f5' }}>
@@ -250,7 +334,12 @@ export default function Form1040() {
 
       <Box sx={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
 
-        <LeftSidebar activeTab={activeTab} onTabChange={openTab} />
+        <LeftSidebar
+          activeTab={activeTab}
+          onTabChange={openTab}
+          activeInstrSection={instrSection}
+          onInstrSelect={(id) => { openTab(3); setInstrSection(id); }}
+        />
 
         {/* Right column: header + sticky tab bar + scrollable content */}
         <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
@@ -289,7 +378,7 @@ export default function Form1040() {
                 <Tab
                   key={tab.id}
                   value={tab.id}
-                  label={<TabLabel tab={tab} onClose={closeTab} w2Count={w2Count} />}
+                  label={<TabLabel tab={tab} onClose={closeTab} w2Count={w2Count} int1099Count={int1099Count} />}
                 />
               ))}
             </Tabs>
@@ -298,8 +387,13 @@ export default function Form1040() {
           {/* Scrollable content only */}
           <Box sx={{ flex: 1, overflowY: 'auto' }}>
             {activeTab === 0 && <Form1040View onReset={handleReset} />}
-            {activeTab === 1 && w2Count === 0 && <TaxpayerPanel />}
-            {activeTab === 2 && <W2Panel />}
+            {activeTab === 1 && <TaxpayerPanel />}
+            {activeTab === 2 && <W2Panel      onRemoveAll={() => closeTab(2)} />}
+            {activeTab === 5 && <Int1099Panel  onRemoveAll={() => closeTab(5)} />}
+            {activeTab === 6 && <Form2441Panel onRemoveAll={() => closeTab(6)} />}
+            {activeTab === 7 && <Form8959Panel onRemoveAll={() => closeTab(7)} />}
+            {activeTab === 3 && <InstructionsPanel section={instrSection} onSectionChange={setInstrSection} />}
+            {activeTab === 4 && <AboutPanel />}
           </Box>
 
         </Box>

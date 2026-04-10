@@ -33,6 +33,9 @@ const LTCG_20_THRESHOLD = { single:533400, mfj:600050, mfs:300000, hoh:566700, q
 // CTC phase-out thresholds
 const CTC_PHASEOUT = { mfj:400000, single:200000, mfs:200000, hoh:200000, qss:400000 };
 
+// Additional Medicare Tax thresholds (Form 8959)
+const AMT_THRESHOLD = { single:200000, mfj:250000, mfs:125000, hoh:200000, qss:200000 };
+
 // EIC parameters 2025 (estimated with inflation adjustment from 2024)
 const EIC_PARAMS = {
   //  [phaseInRate, maxCredit, phaseInEnd, phaseOutStart_single, phaseOutStart_mfj, phaseOutRate]
@@ -193,6 +196,37 @@ export function calculateEIC(earnedIncome, agi, filingStatus, numQualChildren, i
   return round2(Math.max(0, phaseInCredit - reduction));
 }
 
+// ─── Additional Medicare Tax (Form 8959) ─────────────────────────────────────
+
+// 0.9% on combined Medicare wages (W-2 Box 5) above the filing-status threshold
+export function calculateAdditionalMedicareTax(w2s, filingStatus) {
+  const totalBox5 = (w2s || []).reduce((s, w) => s + num(w.box5), 0);
+  const threshold = AMT_THRESHOLD[filingStatus] || 200000;
+  return round2(Math.max(0, totalBox5 - threshold) * 0.009);
+}
+
+// ─── Form 2441 — Child and Dependent Care Credit ─────────────────────────────
+
+// IRS credit rate table (Form 2441 Line 8, 2025)
+// 35% for AGI ≤ $15,000; drops 1% per $2,000; floor at 20% for AGI > $43,000
+export function getForm2441Rate(agi) {
+  const a = clamp(num(agi));
+  if (a >= 43000) return 0.20;
+  if (a <= 15000) return 0.35;
+  const steps = Math.ceil((a - 15000) / 2000);
+  return Math.max(0.20, 0.35 - steps * 0.01);
+}
+
+// persons: array of { qualifyingExpenses }, dcap: employer DCAP (W-2 Box 10), agi: AGI (line 11)
+export function calculateForm2441Credit(persons, dcap, agi) {
+  const n = (persons || []).length;
+  if (n === 0) return 0;
+  const totalExp = (persons || []).reduce((s, p) => s + num(p.qualifyingExpenses), 0);
+  const expCap   = n >= 2 ? 6000 : 3000;
+  const eligible = clamp(Math.min(totalExp, expCap) - num(dcap));
+  return round2(eligible * getForm2441Rate(agi));
+}
+
 // ─── Estimated Tax Penalty (simplified) ──────────────────────────────────────
 
 export function calculatePenalty(totalTax, totalPayments, priorYearTax, agi) {
@@ -211,12 +245,18 @@ export function calculatePenalty(totalTax, totalPayments, priorYearTax, agi) {
 // ─── Master calculation function ─────────────────────────────────────────────
 
 export function computeAllLines(form) {
+  // (form2441Credit is computed after AGI is known — see below)
   const fs = form.filingStatus || 'single';
 
   // ── W-2 aggregations (override manual fields when W-2s are present) ─────────
   const w2s = form.w2s || [];
   const line1a  = w2s.length > 0 ? round2(w2s.reduce((s, w) => s + num(w.box1), 0)) : num(form.line1a);
   const line25a = w2s.length > 0 ? round2(w2s.reduce((s, w) => s + num(w.box2), 0)) : num(form.line25a);
+
+  // ── 1099-INT aggregations (override manual fields when entries are present) ──
+  const int1099s = form.int1099s || [];
+  const line2b  = int1099s.length > 0 ? round2(int1099s.reduce((s, e) => s + num(e.box1), 0)) : num(form.line2b);
+  const line25b = int1099s.length > 0 ? round2(int1099s.reduce((s, e) => s + num(e.box4), 0)) : num(form.line25b);
 
   // ── Income ──────────────────────────────────────────────────────────────────
   const line1z = round2(line1a+num(form.line1b)+num(form.line1c)+num(form.line1d)+num(form.line1e)+num(form.line1f)+num(form.line1g)+num(form.line1h));
@@ -225,15 +265,15 @@ export function computeAllLines(form) {
     0, num(form.line2a), num(form.line6a), fs, form.livedApartAllYear
   );
   // We'll recalculate 6b after we know AGI; for now use provisional (no AGI yet)
-  const line9_provisional = round2(line1z + num(form.line2b) + num(form.line3b) + num(form.line4b) + num(form.line5b) + line6b_raw + num(form.line7a) + num(form.line8));
+  const line9_provisional = round2(line1z + line2b + num(form.line3b) + num(form.line4b) + num(form.line5b) + line6b_raw + num(form.line7a) + num(form.line8));
   const line10_prov = num(form.line10);
   const line11_prov = clamp(round2(line9_provisional - line10_prov));
 
   // Recalculate SS with real AGI (excluding SS itself)
-  const agiNoSS = round2(line1z + num(form.line2b) + num(form.line3b) + num(form.line4b) + num(form.line5b) + num(form.line7a) + num(form.line8) - line10_prov);
+  const agiNoSS = round2(line1z + line2b + num(form.line3b) + num(form.line4b) + num(form.line5b) + num(form.line7a) + num(form.line8) - line10_prov);
   const line6b = round2(calculateTaxableSS(agiNoSS, num(form.line2a), num(form.line6a), fs, form.livedApartAllYear));
 
-  const line9  = round2(line1z + num(form.line2b) + num(form.line3b) + num(form.line4b) + num(form.line5b) + line6b + num(form.line7a) + num(form.line8));
+  const line9  = round2(line1z + line2b + num(form.line3b) + num(form.line4b) + num(form.line5b) + line6b + num(form.line7a) + num(form.line8));
   const line11 = clamp(round2(line9 - num(form.line10)));
 
   // ── Deductions ──────────────────────────────────────────────────────────────
@@ -268,18 +308,23 @@ export function computeAllLines(form) {
   const ctcAuto = form.autoCTC ? calculateCTC(numChildren, line11, fs) : 0;
   const line19  = form.autoCTC ? ctcAuto : clamp(num(form.line19));
 
-  const line20  = clamp(num(form.line20));
+  const form2441Persons = form.form2441Persons || [];
+  const form2441Credit  = form2441Persons.length > 0
+    ? calculateForm2441Credit(form2441Persons, form.form2441Dcap, line11)
+    : 0;
+  const line20  = form2441Persons.length > 0 ? form2441Credit : clamp(num(form.line20));
   const line21  = round2(line19 + line20);
   const line22  = clamp(round2(line18 - line21));
-  const line23  = clamp(num(form.line23));
+  const additionalMedicareTax = w2s.length > 0 ? calculateAdditionalMedicareTax(w2s, fs) : 0;
+  const line23  = w2s.length > 0 ? additionalMedicareTax : clamp(num(form.line23));
   const line24  = round2(line22 + line23);
 
   // ── Payments ────────────────────────────────────────────────────────────────
-  const line25d = round2(line25a + num(form.line25b) + num(form.line25c));
+  const line25d = round2(line25a + line25b + num(form.line25c));
   const line26  = clamp(num(form.line26));
 
   // EIC auto-calculation
-  const investmentIncome = num(form.line2b) + num(form.line3b) + Math.max(0, num(form.line7a));
+  const investmentIncome = line2b + num(form.line3b) + Math.max(0, num(form.line7a));
   const eicAuto = form.autoEIC
     ? calculateEIC(line1z, line11, fs, form.numEICChildren ?? 0, investmentIncome)
     : 0;
@@ -303,9 +348,12 @@ export function computeAllLines(form) {
 
   return {
     line1a, line25a,
+    line2b, line25b,
+    form2441Credit,
     line1z, line6b, line9, line10: num(form.line10), line11,
     standardDeduction, line12e, line13a, line13b, line14, line15,
     line16, line17, line18, line19, line20, line21, line22, line23, line24,
+    additionalMedicareTax,
     line25d, line26, line27a, line28, line29, line30, line31, line32, line33,
     line34, line37, line38,
     effectiveRate, marginalRate,

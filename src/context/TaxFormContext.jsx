@@ -11,6 +11,14 @@ const INITIAL = {
   address: '', city: '', state: '', zip: '',
   // W-2 forms
   w2s: [],
+  // 1099-INT interest income
+  int1099s: [],
+  // Form 2441 — Child and Dependent Care
+  form2441Providers: [],
+  form2441Persons: [],
+  form2441Dcap: '',
+  // Form 8959 — Additional Medicare Tax
+  form8959Active: false,
   // Filing Status
   filingStatus: 'single',
   digitalAssets: '',
@@ -64,11 +72,34 @@ function reducer(state, action) {
     case 'REMOVE_DEPENDENT':
       return { ...state, dependents: state.dependents.filter(d => d.id !== action.id) };
     case 'ADD_W2':
-      return { ...state, w2s: [...(state.w2s||[]), { id: Date.now(), employerName: '', ein: '', box1: '', box2: '', box3: '', box4: '', box5: '', box6: '', box12a_code: '', box12a_amt: '', box12b_code: '', box12b_amt: '', box16: '', box17: '' }] };
+      return { ...state, w2s: [...(state.w2s||[]), { id: Date.now(), owner: '', employeeName: '', employeeSSN: '', employeeAddress: '', employeeCity: '', employeeState: '', employeeZip: '', employerName: '', ein: '', box1: '', box2: '', box3: '', box4: '', box5: '', box6: '', box12a_code: '', box12a_amt: '', box12b_code: '', box12b_amt: '', stateCode: '', box16: '', box17: '' }] };
     case 'UPDATE_W2':
       return { ...state, w2s: (state.w2s||[]).map(w => w.id === action.id ? { ...w, ...action.values } : w) };
     case 'REMOVE_W2':
       return { ...state, w2s: (state.w2s||[]).filter(w => w.id !== action.id) };
+    case 'ADD_2441_PROVIDER':
+      return { ...state, form2441Providers: [...(state.form2441Providers||[]), { id: Date.now(), name: '', address: '', ein: '', amountPaid: '' }] };
+    case 'UPDATE_2441_PROVIDER':
+      return { ...state, form2441Providers: (state.form2441Providers||[]).map(p => p.id === action.id ? { ...p, ...action.values } : p) };
+    case 'REMOVE_2441_PROVIDER':
+      return { ...state, form2441Providers: (state.form2441Providers||[]).filter(p => p.id !== action.id) };
+    case 'ADD_2441_PERSON':
+      return { ...state, form2441Persons: [...(state.form2441Persons||[]), { id: Date.now(), name: '', ssn: '', qualifyingExpenses: '' }] };
+    case 'UPDATE_2441_PERSON':
+      return { ...state, form2441Persons: (state.form2441Persons||[]).map(p => p.id === action.id ? { ...p, ...action.values } : p) };
+    case 'REMOVE_2441_PERSON':
+      return { ...state, form2441Persons: (state.form2441Persons||[]).filter(p => p.id !== action.id) };
+    case 'ADD_1099INT':
+      return { ...state, int1099s: [...(state.int1099s||[]), { id: Date.now(), owner: '', payerName: '', payerEIN: '', accountNumber: '', recipientName: '', box1: '', box4: '' }] };
+    case 'UPDATE_1099INT':
+      return { ...state, int1099s: (state.int1099s||[]).map(e => e.id === action.id ? { ...e, ...action.values } : e) };
+    case 'REMOVE_1099INT':
+      return { ...state, int1099s: (state.int1099s||[]).filter(e => e.id !== action.id) };
+    case 'ADD_FORM8959':    return { ...state, form8959Active: true };
+    case 'CLEAR_FORM8959':  return { ...state, form8959Active: false };
+    case 'CLEAR_W2S':       return { ...state, w2s: [] };
+    case 'CLEAR_1099INTS':  return { ...state, int1099s: [] };
+    case 'CLEAR_FORM2441':  return { ...state, form2441Providers: [], form2441Persons: [], form2441Dcap: '' };
     case 'RESET': return INITIAL;
     default: return state;
   }

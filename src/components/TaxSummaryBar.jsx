@@ -100,6 +100,11 @@ export default function TaxSummaryBar({ profiles = [], onSave, onLoad, onDelete,
           <Select
             size="small" displayEmpty value={currentProfileId}
             onChange={e => onLoad?.(e.target.value)}
+            renderValue={val => {
+              if (!val) return <em style={{ color: '#888', fontSize: '0.72rem' }}>— New / Blank Return —</em>;
+              const p = profiles.find(x => x.id === val);
+              return <span style={{ fontSize: '0.72rem' }}>{p?.displayName ?? val}</span>;
+            }}
             sx={{
               fontSize: '0.72rem', height: 26, minWidth: 190,
               bgcolor: 'rgba(255,255,255,0.07)',
@@ -118,7 +123,7 @@ export default function TaxSummaryBar({ profiles = [], onSave, onLoad, onDelete,
                 <Box>
                   <Typography variant="body2" sx={{ fontSize: '0.78rem', fontWeight: 600 }}>{p.displayName}</Typography>
                   <Typography variant="caption" sx={{ fontSize: '0.62rem', color: '#888' }}>
-                    {new Date(p.savedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    Saved {new Date(p.savedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                   </Typography>
                 </Box>
               </MenuItem>

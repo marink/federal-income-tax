@@ -88,7 +88,7 @@ export default function JsonDataDialog({ open, onClose, title = 'Raw Data', data
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth
-      PaperProps={{ sx: { height: '82vh', display: 'flex', flexDirection: 'column', bgcolor: '#1e1e1e', backgroundImage: 'none' } }}>
+      slotProps={{ paper: { sx: { height: '82vh', display: 'flex', flexDirection: 'column', bgcolor: '#1e1e1e', backgroundImage: 'none' } } }}>
 
       {/* Title bar */}
       <Box sx={{ bgcolor: '#1a3a5c', px: 2, py: 0.75, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, borderBottom: '1px solid #0d2540' }}>

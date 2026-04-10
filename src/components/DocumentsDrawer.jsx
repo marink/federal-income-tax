@@ -361,7 +361,7 @@ export default function DocumentsDrawer({ open, onClose }) {
   return (
     <Drawer
       anchor="right" open={open} onClose={onClose}
-      PaperProps={{ sx: { width: 440, display: 'flex', flexDirection: 'column' } }}
+      slotProps={{ paper: { sx: { width: 440, display: 'flex', flexDirection: 'column' } } }}
     >
       {/* Fixed header */}
       <Box sx={{ bgcolor: '#1a3a5c', px: 2, py: 1.25, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>

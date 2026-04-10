@@ -14,7 +14,8 @@ import { useTaxForm } from '@/context/TaxFormContext';
 
 export default function PaymentsSection() {
   const { form, computed, setField } = useTaxForm();
-  const hasW2s = (form.w2s || []).length > 0;
+  const hasW2s      = (form.w2s      || []).length > 0;
+  const hasInt1099s = (form.int1099s || []).length > 0;
 
   return (
     <Box>
@@ -27,7 +28,14 @@ export default function PaymentsSection() {
         onChange={hasW2s ? undefined : v => setField('line25a', v)}
         computed={hasW2s}
       />
-      <LineField lineId="25b" label="Federal income tax withheld — Form(s) 1099"                helpKey="line25b" value={form.line25b} onChange={v => setField('line25b', v)} indent={1} />
+      <LineField lineId="25b"
+        label={hasInt1099s ? 'Federal income tax withheld — Form(s) 1099 (auto-calculated from Documents → 1099-INT forms)' : 'Federal income tax withheld — Form(s) 1099'}
+        helpKey="line25b"
+        value={hasInt1099s ? computed.line25b : form.line25b}
+        onChange={hasInt1099s ? undefined : v => setField('line25b', v)}
+        computed={hasInt1099s}
+        indent={1}
+      />
       <LineField lineId="25c" label="Federal income tax withheld — Other forms (W-2G, 8959…)"  helpKey="line25c" value={form.line25c} onChange={v => setField('line25c', v)} indent={1} />
       <LineField lineId="25d" label="Add lines 25a through 25c — Total federal income tax withheld" value={computed.line25d} computed />
       <LineField lineId="26"  label="2025 estimated tax payments and amount applied from 2024 return" helpKey="line26" value={form.line26} onChange={v => setField('line26', v)} />

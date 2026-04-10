@@ -7,7 +7,8 @@ import { useTaxForm } from '@/context/TaxFormContext';
 
 export default function IncomeSection() {
   const { form, computed, setField } = useTaxForm();
-  const hasW2s = (form.w2s || []).length > 0;
+  const hasW2s     = (form.w2s      || []).length > 0;
+  const hasInt1099s = (form.int1099s || []).length > 0;
 
   return (
     <Box>
@@ -16,6 +17,7 @@ export default function IncomeSection() {
         subtitle={hasW2s
           ? `W-2 data loaded from Documents panel (${form.w2s.length} W-2${form.w2s.length > 1 ? 's' : ''}). Line 1a auto-calculated.`
           : 'Attach Form(s) W-2 here. Or use the Documents panel to enter W-2s directly.'}
+        inlineSubtitle
       />
 
       <LineField lineId="1a"
@@ -39,7 +41,13 @@ export default function IncomeSection() {
       </Box>
 
       <LineField lineId="2a" label="Tax-exempt interest (do not include on line 2b)"                      helpKey="line2a" value={form.line2a}  onChange={v => setField('line2a', v)} />
-      <LineField lineId="2b" label="Taxable interest"                                                     helpKey="line2b" value={form.line2b}  onChange={v => setField('line2b', v)} />
+      <LineField lineId="2b"
+        label={hasInt1099s ? `Taxable interest (auto-calculated from Documents → 1099-INT forms, ${form.int1099s.length} form${form.int1099s.length > 1 ? 's' : ''})` : 'Taxable interest'}
+        helpKey="line2b"
+        value={hasInt1099s ? computed.line2b : form.line2b}
+        onChange={hasInt1099s ? undefined : v => setField('line2b', v)}
+        computed={hasInt1099s}
+      />
       <LineField lineId="3a" label="Qualified dividends"                                                  helpKey="line3a" value={form.line3a}  onChange={v => setField('line3a', v)} />
       <LineField lineId="3b" label="Ordinary dividends (includes 3a)"                                     helpKey="line3b" value={form.line3b}  onChange={v => setField('line3b', v)} />
       <LineField lineId="4a" label="IRA distributions — Total amount"                                     helpKey="line4a" value={form.line4a}  onChange={v => setField('line4a', v)} />
